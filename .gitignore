@@ -1,0 +1,16 @@
+## .NET
+**/bin/
+**/obj/
+.vs/
+
+## IDE and local environment
+.idea/
+*.user
+*.suo
+
+## Test and coverage output
+TestResults/
+coverage/
+
+## Local secrets
+appsettings.Local.json
