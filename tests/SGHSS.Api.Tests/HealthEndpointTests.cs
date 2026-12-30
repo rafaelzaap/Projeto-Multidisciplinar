@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Hosting;
 
 namespace SGHSS.Api.Tests;
 
@@ -9,7 +10,8 @@ public sealed class TestesDoEndpointDeSaude : IClassFixture<WebApplicationFactor
 
     public TestesDoEndpointDeSaude(WebApplicationFactory<Program> fabrica)
     {
-        _clienteHttp = fabrica.CreateClient();
+        _clienteHttp = fabrica.WithWebHostBuilder(configuracao =>
+            configuracao.UseEnvironment("Testing")).CreateClient();
     }
 
     [Fact]

@@ -7,6 +7,7 @@ public sealed class Consulta : EntidadeBase
     public Guid PacienteId { get; private set; }
     public Guid ProfissionalId { get; private set; }
     public Guid UnidadeId { get; private set; }
+    public Guid SolicitanteId { get; private set; }
     public DateTime InicioUtc { get; private set; }
     public DateTime FimUtc { get; private set; }
     public StatusConsulta Status { get; private set; } = StatusConsulta.Agendada;
@@ -21,7 +22,8 @@ public sealed class Consulta : EntidadeBase
         Unidade unidade,
         DateTime inicioUtc,
         DateTime fimUtc,
-        string idempotencyKey)
+        string idempotencyKey,
+        Guid solicitanteId)
     {
         var consulta = new Consulta
         {
@@ -31,6 +33,7 @@ public sealed class Consulta : EntidadeBase
             ProfissionalId = profissional.Id,
             Unidade = unidade,
             UnidadeId = unidade.Id,
+            SolicitanteId = solicitanteId,
             InicioUtc = inicioUtc,
             FimUtc = fimUtc,
             IdempotencyKey = idempotencyKey
@@ -46,6 +49,7 @@ public sealed class Consulta : EntidadeBase
         ValidarIdentificador(PacienteId, nameof(PacienteId));
         ValidarIdentificador(ProfissionalId, nameof(ProfissionalId));
         ValidarIdentificador(UnidadeId, nameof(UnidadeId));
+        ValidarIdentificador(SolicitanteId, nameof(SolicitanteId));
 
         if (Paciente is null || Profissional is null || Unidade is null)
         {

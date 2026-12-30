@@ -3,6 +3,10 @@
   <ItemGroup>
     <ProjectReference Include="..\SGHSS.Application\SGHSS.Application.csproj" />
     <ProjectReference Include="..\SGHSS.Infrastructure\SGHSS.Infrastructure.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
 
   <PropertyGroup>

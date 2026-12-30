@@ -1,11 +1,17 @@
 using SGHSS.Domain.Enums;
+using SGHSS.Domain;
 
 namespace SGHSS.Domain.Entidades;
 
 public sealed class Usuario : EntidadeBase
 {
     public Guid UnidadeId { get; set; }
-    public string Email { get; set; } = string.Empty;
+    private string _email = string.Empty;
+    public string Email
+    {
+        get => _email;
+        set => _email = NormalizacaoDeIdentificadores.NormalizarEmail(value);
+    }
     public string SenhaHash { get; set; } = string.Empty;
     public PerfilUsuario Perfil { get; set; }
     public bool Ativo { get; set; } = true;

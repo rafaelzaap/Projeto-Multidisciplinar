@@ -15,8 +15,7 @@ public static class InjecaoDeDependencias
 
         if (!string.IsNullOrWhiteSpace(cadeiaDeConexao))
         {
-            services.AddDbContext<ContextoSghss>(opcoes =>
-                opcoes.UseNpgsql(cadeiaDeConexao));
+            services.AddDbContext<ContextoSghss>(opcoes => opcoes.UseNpgsql(cadeiaDeConexao));
         }
 
         return services;

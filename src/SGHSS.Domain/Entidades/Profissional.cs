@@ -5,7 +5,12 @@ public sealed class Profissional : EntidadeBase
     public Guid UsuarioId { get; set; }
     public Guid UnidadeId { get; set; }
     public string Nome { get; set; } = string.Empty;
-    public string Registro { get; set; } = string.Empty;
+    private string _registro = string.Empty;
+    public string Registro
+    {
+        get => _registro;
+        set => _registro = SGHSS.Domain.NormalizacaoDeIdentificadores.NormalizarRegistro(value);
+    }
     public string Especialidade { get; set; } = string.Empty;
     public Usuario? Usuario { get; set; }
     public Unidade? Unidade { get; set; }

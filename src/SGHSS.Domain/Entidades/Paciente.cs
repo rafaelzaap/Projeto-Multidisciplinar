@@ -5,7 +5,12 @@ public sealed class Paciente : EntidadeBase
     public Guid? UsuarioId { get; set; }
     public Guid UnidadeId { get; set; }
     public string Nome { get; set; } = string.Empty;
-    public string Documento { get; set; } = string.Empty;
+    private string _documento = string.Empty;
+    public string Documento
+    {
+        get => _documento;
+        set => _documento = SGHSS.Domain.NormalizacaoDeIdentificadores.NormalizarDocumento(value);
+    }
     public DateOnly DataNascimento { get; set; }
     public Usuario? Usuario { get; set; }
     public Unidade? Unidade { get; set; }

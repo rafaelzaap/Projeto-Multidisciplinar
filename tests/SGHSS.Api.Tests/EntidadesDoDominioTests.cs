@@ -40,6 +40,18 @@ public sealed class EntidadesDoDominioTests
     }
 
     [Fact]
+    public void Identificadores_devem_ser_normalizados_antes_da_persistencia()
+    {
+        var usuario = new Usuario { Email = "  ADMIN@VIDAPLUS.LOCAL " };
+        var paciente = new Paciente { Documento = "123.456.789-00" };
+        var profissional = new Profissional { Registro = "crm-sp 12345" };
+
+        Assert.Equal("admin@vidaplus.local", usuario.Email);
+        Assert.Equal("12345678900", paciente.Documento);
+        Assert.Equal("CRMSP12345", profissional.Registro);
+    }
+
+    [Fact]
     public void Consulta_deve_rejeitar_paciente_de_unidade_diferente()
     {
         var unidadeDaConsulta = CriarUnidade();
@@ -54,7 +66,8 @@ public sealed class EntidadesDoDominioTests
             unidadeDaConsulta,
             inicio,
             inicio.AddHours(1),
-            "teste-unidade-diferente"));
+            "teste-unidade-diferente",
+            profissional.UsuarioId));
     }
 
     private static Consulta CriarConsultaValida()
@@ -70,7 +83,8 @@ public sealed class EntidadesDoDominioTests
             unidade,
             inicio,
             inicio.AddHours(1),
-            "teste-consulta-001");
+            "teste-consulta-001",
+            profissional.UsuarioId);
     }
 
     private static Unidade CriarUnidade()
