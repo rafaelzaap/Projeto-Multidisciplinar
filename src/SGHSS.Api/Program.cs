@@ -1,4 +1,8 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Identity;
+using SGHSS.Api.Autenticacao;
 using SGHSS.Application;
+using SGHSS.Domain.Entidades;
 using SGHSS.Infrastructure;
 using SGHSS.Infrastructure.Persistence;
 
@@ -6,6 +10,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AdicionarAplicacao();
 builder.Services.AdicionarInfraestrutura(builder.Configuration);
+builder.Services.AddSingleton<IPasswordHasher<Usuario>, PasswordHasher<Usuario>>();
+builder.Services.AdicionarAutenticacaoJwt(builder.Configuration);
 
 var app = builder.Build();
 
@@ -21,6 +27,16 @@ else if (!app.Environment.IsEnvironment("Testing"))
 app.MapGet("/health", ObterSaude);
 
 app.MapGet("/api/v1", ObterVersaoDaApi);
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+var grupoAutenticacao = app.MapGroup("/api/v1/auth");
+grupoAutenticacao.MapPost("/login", FazerLoginAsync).AllowAnonymous().RequireRateLimiting("login");
+grupoAutenticacao.MapGet("/me", ObterUsuarioAutenticado).RequireAuthorization();
+
+app.MapPost("/api/v1/usuarios", CadastrarUsuarioAsync)
+    .RequireAuthorization(politica => politica.RequireRole("Administrador"));
 
 app.Run();
 
@@ -35,5 +51,64 @@ static IResult ObterVersaoDaApi() => Results.Ok(new
     name = "SGHSS VidaPlus API",
     version = "v1"
 });
+
+static async Task<IResult> FazerLoginAsync(DadosDeLogin dados, ServicoDeAutenticacao servico, CancellationToken cancelamento)
+{
+    var validacao = await servico.ValidarLoginAsync(dados, cancelamento);
+    if (validacao.Usuario is null || validacao.Erro is not null)
+    {
+        return Results.Json(new { codigo = validacao.Erro, mensagem = ObterMensagemDeLogin(validacao.Erro) }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    var token = servico.GerarToken(validacao.Usuario);
+    return Results.Ok(new
+    {
+        token = token.Token,
+        tipoToken = token.TipoToken,
+        expiraEmUtc = token.ExpiraEmUtc,
+        usuario = new { userId = token.UserId, perfil = token.Perfil.ToString(), unidadeId = token.UnidadeId }
+    });
+}
+
+static IResult ObterUsuarioAutenticado(ClaimsPrincipal usuario) => Results.Ok(new
+{
+    userId = usuario.FindFirstValue("UserId"),
+    perfil = usuario.FindFirstValue("Perfil"),
+    unidadeId = usuario.FindFirstValue("UnidadeId")
+});
+
+static async Task<IResult> CadastrarUsuarioAsync(
+    DadosDeCadastroDeUsuario dados,
+    ClaimsPrincipal administrador,
+    ServicoDeAutenticacao servico,
+    CancellationToken cancelamento)
+{
+    if (!Guid.TryParse(administrador.FindFirstValue("UnidadeId"), out var unidadeId))
+    {
+        return Results.Json(new { codigo = "unidade_do_token_invalida" }, statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    var cadastro = await servico.CadastrarAsync(dados, unidadeId, cancelamento);
+    if (cadastro.Usuario is null)
+    {
+        var status = cadastro.Erro == "email_ja_cadastrado" ? StatusCodes.Status409Conflict : StatusCodes.Status400BadRequest;
+        return Results.Json(new { codigo = cadastro.Erro }, statusCode: status);
+    }
+
+    return Results.Created($"/api/v1/usuarios/{cadastro.Usuario.Id}", new
+    {
+        userId = cadastro.Usuario.Id,
+        email = cadastro.Usuario.Email,
+        perfil = cadastro.Usuario.Perfil.ToString(),
+        unidadeId = cadastro.Usuario.UnidadeId,
+        ativo = cadastro.Usuario.Ativo
+    });
+}
+
+static string ObterMensagemDeLogin(string? codigo) => codigo switch
+{
+    "usuario_inativo" => "O usuário está inativo.",
+    _ => "E-mail ou senha inválidos."
+};
 
 public partial class Program;
