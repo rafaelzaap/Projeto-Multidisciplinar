@@ -33,10 +33,19 @@ app.UseAuthorization();
 
 var grupoAutenticacao = app.MapGroup("/api/v1/auth");
 grupoAutenticacao.MapPost("/login", FazerLoginAsync).AllowAnonymous().RequireRateLimiting("login");
-grupoAutenticacao.MapGet("/me", ObterUsuarioAutenticado).RequireAuthorization();
+grupoAutenticacao.MapGet("/me", ObterUsuarioAutenticado)
+    .RequireAuthorization(PoliticasDeAutorizacao.Autenticado);
 
 app.MapPost("/api/v1/usuarios", CadastrarUsuarioAsync)
-    .RequireAuthorization(politica => politica.RequireRole("Administrador"));
+    .RequireAuthorization(PoliticasDeAutorizacao.Administrador);
+app.MapGet("/api/v1/usuarios/{id:guid}", ObterUsuarioAsync)
+    .RequireAuthorization(PoliticasDeAutorizacao.AcessoPorPerfil);
+app.MapGet("/api/v1/pacientes/{id:guid}", ObterPacienteAsync)
+    .RequireAuthorization(PoliticasDeAutorizacao.AcessoPorPerfil);
+app.MapGet("/api/v1/consultas", ListarConsultasAsync)
+    .RequireAuthorization(PoliticasDeAutorizacao.AcessoPorPerfil);
+app.MapGet("/api/v1/consultas/{id:guid}", ObterConsultaAsync)
+    .RequireAuthorization(PoliticasDeAutorizacao.AcessoPorPerfil);
 
 app.Run();
 
@@ -76,6 +85,69 @@ static IResult ObterUsuarioAutenticado(ClaimsPrincipal usuario) => Results.Ok(ne
     perfil = usuario.FindFirstValue("Perfil"),
     unidadeId = usuario.FindFirstValue("UnidadeId")
 });
+
+static async Task<IResult> ObterUsuarioAsync(
+    Guid id,
+    ClaimsPrincipal ator,
+    ServicoDeAutorizacaoContextual servico,
+    CancellationToken cancelamento)
+{
+    var resultado = await servico.ObterUsuarioAsync(id, ator, cancelamento);
+    return resultado.Resultado switch
+    {
+        ResultadoDaAutorizacao.Permitido => Results.Ok(resultado.Dados),
+        ResultadoDaAutorizacao.Negado => Results.Forbid(),
+        ResultadoDaAutorizacao.IdentidadeInvalida => Results.Unauthorized(),
+        _ => Results.NotFound()
+    };
+}
+
+static async Task<IResult> ObterPacienteAsync(
+    Guid id,
+    ClaimsPrincipal ator,
+    ServicoDeAutorizacaoContextual servico,
+    CancellationToken cancelamento)
+{
+    var resultado = await servico.ObterPacienteAsync(id, ator, cancelamento);
+    return resultado.Resultado switch
+    {
+        ResultadoDaAutorizacao.Permitido => Results.Ok(resultado.Dados),
+        ResultadoDaAutorizacao.Negado => Results.Forbid(),
+        ResultadoDaAutorizacao.IdentidadeInvalida => Results.Unauthorized(),
+        _ => Results.NotFound()
+    };
+}
+
+static async Task<IResult> ObterConsultaAsync(
+    Guid id,
+    ClaimsPrincipal ator,
+    ServicoDeAutorizacaoContextual servico,
+    CancellationToken cancelamento)
+{
+    var resultado = await servico.ObterConsultaAsync(id, ator, cancelamento);
+    return resultado.Resultado switch
+    {
+        ResultadoDaAutorizacao.Permitido => Results.Ok(resultado.Dados),
+        ResultadoDaAutorizacao.Negado => Results.Forbid(),
+        ResultadoDaAutorizacao.IdentidadeInvalida => Results.Unauthorized(),
+        _ => Results.NotFound()
+    };
+}
+
+static async Task<IResult> ListarConsultasAsync(
+    ClaimsPrincipal ator,
+    ServicoDeAutorizacaoContextual servico,
+    CancellationToken cancelamento)
+{
+    try
+    {
+        return Results.Ok(await servico.ListarConsultasAsync(ator, cancelamento));
+    }
+    catch (UnauthorizedAccessException)
+    {
+        return Results.Unauthorized();
+    }
+}
 
 static async Task<IResult> CadastrarUsuarioAsync(
     DadosDeCadastroDeUsuario dados,

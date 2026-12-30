@@ -94,5 +94,30 @@ public sealed class TestesDeAutenticacao : IClassFixture<WebApplicationFactory<P
         Assert.Contains("token_expirado", corpo);
     }
 
+    [Fact]
+    public async Task Paciente_nao_deve_cadastrar_usuario_e_deve_receber_403()
+    {
+        using var cliente = _fabrica.CreateClient();
+        var usuario = new Usuario
+        {
+            UnidadeId = Guid.NewGuid(),
+            Email = "paciente@vidaplus.local",
+            Perfil = PerfilUsuario.Paciente,
+            SenhaHash = "hash-nao-usado"
+        };
+        var servico = _fabrica.Services.GetRequiredService<ServicoDeTokenJwt>();
+        cliente.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", servico.CriarToken(usuario).Token);
+
+        var resposta = await cliente.PostAsJsonAsync("/api/v1/usuarios", new
+        {
+            email = "novo@vidaplus.local",
+            senha = "senha-segura",
+            perfil = PerfilUsuario.Paciente
+        });
+
+        Assert.Equal(HttpStatusCode.Forbidden, resposta.StatusCode);
+    }
+
     private sealed record ClaimsDaResposta(string UserId, string Perfil, string UnidadeId);
 }

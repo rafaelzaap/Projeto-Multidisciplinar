@@ -28,6 +28,7 @@ public static class ConfiguracaoDaAutenticacao
 
         servicos.Configure<ConfiguracaoJwt>(configuracao.GetSection(ConfiguracaoJwt.Secao));
         servicos.AddScoped<ServicoDeAutenticacao>();
+        servicos.AddScoped<ServicoDeAutorizacaoContextual>();
         servicos.AddSingleton<ServicoDeTokenJwt>();
         servicos.AddRateLimiter(opcoesRateLimitador =>
         {
@@ -90,7 +91,7 @@ public static class ConfiguracaoDaAutenticacao
                     }
                 };
             });
-        servicos.AddAuthorization();
+        servicos.AddAuthorization(PoliticasDeAutorizacao.AdicionarPoliticas);
         return servicos;
     }
 }
