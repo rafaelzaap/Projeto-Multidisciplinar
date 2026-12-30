@@ -23,6 +23,7 @@ public sealed class TestesDeAutorizacaoContextual : IClassFixture<WebApplication
     private Paciente _outroPacienteDaUnidade = null!;
     private Paciente _pacienteDeOutraUnidade = null!;
     private Usuario _usuarioProfissional = null!;
+    private Usuario _usuarioAdministrador = null!;
     private Paciente _pacienteVinculado = null!;
     private Guid _consultaId;
 
@@ -52,6 +53,7 @@ public sealed class TestesDeAutorizacaoContextual : IClassFixture<WebApplication
 
         _usuarioPaciente = CriarUsuario("paciente", PerfilUsuario.Paciente, unidade);
         _usuarioProfissional = CriarUsuario("profissional", PerfilUsuario.Profissional, unidade);
+        _usuarioAdministrador = CriarUsuario("administrador", PerfilUsuario.Administrador, unidade);
         var usuarioOutroPaciente = CriarUsuario("outro-paciente", PerfilUsuario.Paciente, unidade);
         _pacienteDoUsuario = CriarPaciente(_usuarioPaciente, unidade, "Paciente autenticado");
         _outroPacienteDaUnidade = CriarPaciente(usuarioOutroPaciente, unidade, "Outro paciente");
@@ -81,6 +83,7 @@ public sealed class TestesDeAutorizacaoContextual : IClassFixture<WebApplication
             outraUnidade,
             _usuarioPaciente,
             _usuarioProfissional,
+            _usuarioAdministrador,
             usuarioOutroPaciente,
             usuarioDeOutraUnidade,
             _pacienteDoUsuario,
@@ -149,6 +152,43 @@ public sealed class TestesDeAutorizacaoContextual : IClassFixture<WebApplication
         });
 
         Assert.Equal(HttpStatusCode.Forbidden, resposta.StatusCode);
+    }
+
+    [Fact]
+    public async Task Email_ja_cadastrado_deve_retornar_409_no_formato_comum()
+    {
+        using var cliente = CriarCliente(_usuarioAdministrador);
+
+        var resposta = await cliente.PostAsJsonAsync("/api/v1/usuarios", new
+        {
+            email = _usuarioPaciente.Email,
+            senha = "senha-segura",
+            perfil = PerfilUsuario.Paciente
+        });
+        using var corpo = await System.Text.Json.JsonDocument.ParseAsync(await resposta.Content.ReadAsStreamAsync());
+
+        Assert.Equal(HttpStatusCode.Conflict, resposta.StatusCode);
+        Assert.Equal(4, corpo.RootElement.EnumerateObject().Count());
+        Assert.Equal("email_ja_cadastrado", corpo.RootElement.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(corpo.RootElement.GetProperty("message").GetString()));
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, corpo.RootElement.GetProperty("details").ValueKind);
+        Assert.False(string.IsNullOrWhiteSpace(corpo.RootElement.GetProperty("traceId").GetString()));
+    }
+
+    [Fact]
+    public async Task Credenciais_invalidas_devem_retornar_401_no_formato_comum()
+    {
+        using var cliente = _fabrica.CreateClient();
+
+        var resposta = await cliente.PostAsJsonAsync("/api/v1/auth/login", new { email = "", senha = "" });
+        using var corpo = await System.Text.Json.JsonDocument.ParseAsync(await resposta.Content.ReadAsStreamAsync());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, resposta.StatusCode);
+        Assert.Equal(4, corpo.RootElement.EnumerateObject().Count());
+        Assert.Equal("credenciais_invalidas", corpo.RootElement.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(corpo.RootElement.GetProperty("message").GetString()));
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, corpo.RootElement.GetProperty("details").ValueKind);
+        Assert.False(string.IsNullOrWhiteSpace(corpo.RootElement.GetProperty("traceId").GetString()));
     }
 
     private HttpClient CriarCliente(Usuario usuario)

@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
-using System.Text.Json;
+using SGHSS.Api.Erros;
 using SGHSS.Infrastructure.Persistence;
 
 namespace SGHSS.Api.Autenticacao;
@@ -80,14 +80,18 @@ public static class ConfiguracaoDaAutenticacao
                     OnChallenge = async contexto =>
                     {
                         contexto.HandleResponse();
-                        contexto.Response.StatusCode = StatusCodes.Status401Unauthorized;
-                        contexto.Response.ContentType = "application/json";
                         var codigo = contexto.HttpContext.Request.Headers.Authorization.Count == 0
                             ? "token_ausente"
                             : contexto.AuthenticateFailure is SecurityTokenExpiredException
                                 ? "token_expirado"
                                 : "token_invalido";
-                        await contexto.Response.WriteAsync(JsonSerializer.Serialize(new { codigo }));
+                        var mensagem = codigo switch
+                        {
+                            "token_ausente" => "Token de autenticação ausente.",
+                            "token_expirado" => "O token de autenticação expirou.",
+                            _ => "Token de autenticação inválido."
+                        };
+                        await RespostaDeErro.EscreverAsync(contexto.HttpContext, StatusCodes.Status401Unauthorized, codigo, mensagem);
                     }
                 };
             });
