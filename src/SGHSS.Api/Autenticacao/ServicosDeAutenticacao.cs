@@ -20,6 +20,11 @@ public sealed record DadosDeCadastroDeUsuario(
     string Senha,
     PerfilUsuario Perfil);
 
+public sealed record DadosDeAtualizacaoDeUsuario(
+    string Email,
+    string? Senha,
+    PerfilUsuario Perfil);
+
 public sealed record ResultadoDoLogin(
     string Token,
     string TipoToken,
@@ -152,6 +157,78 @@ public sealed class ServicoDeAutenticacao(
             return (null, "email_ja_cadastrado");
         }
 
+        return (usuario, null);
+    }
+
+    public async Task<(Usuario? Usuario, string? Erro)> AtualizarAsync(
+        Guid id,
+        DadosDeAtualizacaoDeUsuario dados,
+        Guid unidadeId,
+        CancellationToken cancelamento)
+    {
+        var emailInformado = dados.Email?.Trim() ?? string.Empty;
+        if (!MailAddress.TryCreate(emailInformado, out var endereco) ||
+            !string.Equals(endereco.Address, emailInformado, StringComparison.OrdinalIgnoreCase) ||
+            !Enum.IsDefined(dados.Perfil))
+        {
+            return (null, "dados_invalidos");
+        }
+
+        if (dados.Senha is not null &&
+            (string.IsNullOrWhiteSpace(dados.Senha) || dados.Senha.Length < 8))
+        {
+            return (null, "senha_invalida");
+        }
+
+        var usuario = await contexto.Usuarios
+            .SingleOrDefaultAsync(x => x.Id == id && x.UnidadeId == unidadeId, cancelamento);
+        if (usuario is null)
+        {
+            return (null, "usuario_nao_encontrado");
+        }
+
+        var email = SGHSS.Domain.NormalizacaoDeIdentificadores.NormalizarEmail(emailInformado);
+        if (await contexto.Usuarios.AnyAsync(x => x.Email == email && x.Id != id, cancelamento))
+        {
+            return (null, "email_ja_cadastrado");
+        }
+
+        usuario.Email = email;
+        usuario.Perfil = dados.Perfil;
+        if (!string.IsNullOrWhiteSpace(dados.Senha))
+        {
+            usuario.SenhaHash = hasher.HashPassword(usuario, dados.Senha);
+        }
+
+        usuario.MarcarComoAtualizada(DateTime.UtcNow);
+        try
+        {
+            await contexto.SaveChangesAsync(cancelamento);
+        }
+        catch (DbUpdateException erro) when (erro.InnerException is PostgresException postgres &&
+                                             postgres.SqlState == PostgresErrorCodes.UniqueViolation)
+        {
+            return (null, "email_ja_cadastrado");
+        }
+
+        return (usuario, null);
+    }
+
+    public async Task<(Usuario? Usuario, string? Erro)> DesativarAsync(
+        Guid id,
+        Guid unidadeId,
+        CancellationToken cancelamento)
+    {
+        var usuario = await contexto.Usuarios
+            .SingleOrDefaultAsync(x => x.Id == id && x.UnidadeId == unidadeId, cancelamento);
+        if (usuario is null)
+        {
+            return (null, "usuario_nao_encontrado");
+        }
+
+        usuario.Ativo = false;
+        usuario.MarcarComoAtualizada(DateTime.UtcNow);
+        await contexto.SaveChangesAsync(cancelamento);
         return (usuario, null);
     }
 
